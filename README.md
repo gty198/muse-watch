@@ -11,3 +11,5 @@ GitHub Actions 按五分钟间隔调度，实际运行可能延迟。检查时�
 - 项目使用 Python 标准库及 curl。运行 `python3 -m unittest` 测试，`python3 build.py --seed` 从初始名单构建预览，`python3 -m http.server 8080 -d _site` 在本机查看。后续构建读取上次发布的快照，保留变更记录。
 
 备用地区名单来自 [MetaMuseAI](https://metamuseai.site/muse/availability/)。[台湾旗帜 SVG](https://commons.wikimedia.org/wiki/File:Flag_of_the_Republic_of_China.svg) 取自 Wikimedia Commons，内嵌显示。
+
+开放时间默认按当地开放日从新到旧排列，可切换为从早到晚或按地理区域显示。首批 51 个地区的日期经 [MetaAmuse 时间线](https://metaamuse.com/rollout-tracker/) 和当地报道核对。新地区在有开放依据及有效日期后自动归入对应日期。缺少日期时单列，不使用监控发现时间代替。

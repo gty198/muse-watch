@@ -1,3 +1,4 @@
+from datetime import date, datetime, timezone, timedelta
 import json, re, html, time, subprocess
 from pathlib import Path
 from concurrent.futures import ThreadPoolExecutor
@@ -7,6 +8,29 @@ ROOT = Path(__file__).resolve().parent
 CAT = json.loads((ROOT/'regions.json').read_text())
 EU = set('AT BE BG HR CY CZ DK EE FI FR DE GR HU IE IT LV LT LU MT NL PL PT RO SK SI ES SE'.split())
 INITIAL = EU | set('US CA JP SG MX AU GB BR KR CH NO IS LI TW HK NZ SA AE QA KW BH OM'.split())
+# Local launch days, distinct from the UTC date on a press release.
+BATCHES = {
+    '2026-09-08': {'US'}, '2026-09-18': {'CA'}, '2026-10-23': {'JP'},
+    '2026-10-27': {'SG'}, '2026-11-05': {'MX'}, '2026-11-17': {'AU'},
+    '2026-11-24': {'GB'}, '2026-12-03': {'BR'}, '2026-12-07': EU | {'CH'},
+    '2026-12-10': set('KR NO IS LI TW HK NZ SA AE QA KW BH OM'.split()),
+    '2026-12-16': {'IN'}, '2026-12-17': {'IL'},
+}
+DATES = {c:day for day,codes in BATCHES.items() for c in codes}
+
+def attach_dates(rows, tracker, now):
+    latest = datetime.fromtimestamp(now, timezone(timedelta(hours=14))).date()
+    for code, item in rows.items():
+        if code in DATES:
+            item['opened'] = DATES[code]
+        elif isinstance(tracker,dict) and item['level'] >= 2:
+            try:
+                day = date.fromisoformat(tracker.get(code) or '')
+            except (ValueError,TypeError):
+                continue
+            if date(2026,9,8) <= day <= latest:
+                item['opened'] = day.isoformat()
+
 BASE = 'https://www.facebook.com/business/news/more-ways-to-grow-your-small-business-with-muse'
 INDIA = 'https://about.fb.com/news/2026/12/muse-is-now-available-in-india-the-worlds-first-personal-ai-agent-built-for-everyone/'
 ISRAEL = 'https://www.israelhayom.com/2026/12/17/meta-launches-its-ai-agent-in-isRAEL-including-on-whatsapp/'
@@ -61,6 +85,8 @@ def parse(key, raw):
         obj = json.JSONDecoder().raw_decode(re.split(r'var D\s*=\s*',raw,maxsplit=1)[1])[0]
         codes = set(obj['live'])
     if not INITIAL.issubset(codes) or codes-set(CAT): raise ValueError('地区列表不完整或格式改变')
+    if key == 'tracker':
+        return {c:obj['live'][c].get('d') for c in sorted(codes)}
     return sorted(codes)
 
 def fetch(key):
@@ -76,7 +102,7 @@ def initial():
 def change(s,c,level,url,alerts):
     old = s['rows'].get(c,{}).get('level',0)
     if old>=level: return
-    s['rows'][c]={'level':level,'url':url}
+    s['rows'].setdefault(c,{}).update(level=level,url=url)
     msg = ('','单一来源，待核实','两份名单均已列入','Meta 已公告')[level]
     alerts.append((msg+' · '+CAT[c][0],url))
 def collect(s,results,now):
@@ -100,11 +126,12 @@ def collect(s,results,now):
         if k=='meta':
             for c in v: change(s,c,3,BASE,alerts)
     for k in ('tracker','guide'):
-        if isinstance(results.get(k),list):
+        if isinstance(results.get(k),(list,dict)):
             for c in results[k]:
                 other=results.get('guide' if k=='tracker' else 'tracker')
-                both=isinstance(other,list) and c in other
+                both=isinstance(other,(list,dict)) and c in other
                 change(s,c,2 if both else 1,URLS[k],alerts)
+    attach_dates(s['rows'],results.get('tracker'),now)
     s['at']=now
     s['events']=([dict(at=now,text=t,url=u) for t,u in alerts]+s['events'])[:200]
     return alerts

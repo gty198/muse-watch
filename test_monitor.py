@@ -32,3 +32,18 @@ class TestWatch(unittest.TestCase):
             news=w.parse('news',f'<rss><channel><item><title>{title}</title><link>https://about.fb.com/test/</link></item></channel></rss>')
             w.collect(self.s,{'news':news},1)
         self.assertNotIn('MY',self.s['rows'])
+
+    def test_timeline(self):
+        w.collect(self.s, {}, 1800000000)
+        rows=self.s['rows']
+        self.assertEqual(set(w.DATES),set(rows))
+        self.assertEqual(len(set(r['opened'] for r in rows.values())),12)
+        self.assertEqual(rows['TW']['opened'],'2026-12-10')
+        self.assertEqual(rows['IN']['opened'],'2026-12-16')
+        self.assertEqual(rows['IL']['opened'],'2026-12-17')
+        r={'tracker':{'MY':'2026-12-25','TH':'invalid'},'guide':['MY','TH']}
+        w.collect(self.s,r,1800000000)
+        self.assertEqual(rows['MY']['opened'],'2026-12-25')
+        self.assertNotIn('opened',rows['TH'])
+        w.collect(self.s,{'meta':['MY'],'tracker':ValueError('offline')},1800000001)
+        self.assertEqual(rows['MY']['opened'],'2026-12-25')
