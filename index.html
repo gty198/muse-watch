@@ -65,7 +65,7 @@ select{font:inherit;font-size:13px;color:#1b4677;cursor:pointer;border:1px solid
 <div class="card"><h2>数据来源</h2><div class="stack" id="sources"></div>
 <div class="links"><a href="https://github.com/gty198/muse-watch/actions" target="_blank" rel="noopener">运行记录 ↗</a><a href="https://x.com/muse" target="_blank" rel="noopener">@Muse  ↗</a><a href="https://muse.ai/" target="_blank" rel="noopener">Muse 官网 ↗</a></div></div>
 </aside></div>
-<footer>GitHub Actions 每 5 分钟计划检查一次，调度和发布可能延迟。仅一家第三方收录时标为待核实，两家均收录时标为多方报道。Meta 公告优先。未见公告的地区仍可能处于灰度测试。实际注册资格和设备支持以 Muse 页面为准。
+<footer>GitHub Actions 每 5 分钟计划检查一次，调度和发布可能延迟。仅 All About Muse 收录的新增地区标为待核实，Meta 公告优先。未见公告的地区仍可能处于灰度测试。实际注册资格和设备支持以 Muse 页面为准。
 <div class="profiles">
 <a href="https://x.com/gty198" target="_blank" rel="noopener noreferrer">肝哥的 X<span aria-hidden="true">↗</span></a>
 <i aria-hidden="true"></i>
@@ -136,7 +136,9 @@ function draw(){
  }
 }
 function render(){
- const d=data,checks=Object.entries(d.checks).filter(([k])=>['news','meta','allabout','metamuse'].includes(k)).map(([,v])=>v),healthy=checks.length===4&&checks.every(c=>!c.errors),stale=Date.now()/1000-d.at>1200
+ const d=data,active=['news','meta','allabout']
+ const checks=active.map(k=>d.checks[k]).filter(Boolean)
+ const healthy=checks.length===active.length&&checks.every(c=>!c.errors),stale=Date.now()/1000-d.at>1200
  $('health').className=stale||!healthy?'bad':''
  $('health').replaceChildren();el($('health'),'span','','dot');$('health').append(stale?'数据延迟':!healthy?'部分来源异常':'实时监控中')
  $('checked').textContent=d.at?'检查于 '+date(d.at)+' · 北京时间':'等待首次检查'
@@ -169,7 +171,7 @@ function render(){
  if(!items.length)el(announcements,'p','暂未获取到 Muse 官方公告。','muted')
  let sources=$('sources');sources.replaceChildren()
  for(let c of checks){let a=link(sources,'',c.url,'entry');el(a,'span',c.name+' ↗');el(a,'em',c.errors?'失败 × '+c.errors:'正常 · '+c.count+(c.name==='Meta 新闻室'?' 篇':' 个'),c.errors?'warn':'');a.title=c.error||date(c.ok)}
- el(sources,'p','前两项为 Meta 官方来源，后两项为独立整理的地区名单。','muted line')
+ el(sources,'p','前两项为 Meta 官方来源，All About Muse 为第三方参考。','muted line')
  $('notice').hidden=!stale&&healthy
  $('notice').textContent=stale?'距上次检查已超过 20 分钟，请以页面标注的检查时间为准。':'部分来源读取失败，页面保留已核实的记录。'
  draw()
