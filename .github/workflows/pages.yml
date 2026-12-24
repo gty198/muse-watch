@@ -1,0 +1,39 @@
+name: Muse Watch
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+  schedule:
+    - cron: '2-59/5 * * * *'
+concurrency:
+  group: muse-pages
+  cancel-in-progress: false
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    environment:
+      name: github-pages
+      url: ${{ steps.publish.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Test and refresh
+        run: |
+          python3 -m unittest -q
+          if [ "$GITHUB_RUN_NUMBER" = 1 ]; then
+            python3 build.py --seed
+          else
+            python3 build.py
+          fi
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: _site
+          retention-days: 1
+      - id: publish
+        uses: actions/deploy-pages@v5
