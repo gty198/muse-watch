@@ -1,4 +1,5 @@
-from datetime import date, datetime, timezone, timedelta
+from datetime import date
+from email.utils import parsedate_to_datetime
 import json, re, html, time, subprocess
 from pathlib import Path
 from concurrent.futures import ThreadPoolExecutor
@@ -18,26 +19,26 @@ BATCHES = {
 }
 DATES = {c:day for day,codes in BATCHES.items() for c in codes}
 
-def attach_dates(rows, tracker, now):
-    latest = datetime.fromtimestamp(now, timezone(timedelta(hours=14))).date()
+def attach_dates(rows):
     for code, item in rows.items():
         if code in DATES:
             item['opened'] = DATES[code]
-        elif isinstance(tracker,dict) and item['level'] >= 2:
-            try:
-                day = date.fromisoformat(tracker.get(code) or '')
-            except (ValueError,TypeError):
-                continue
-            if date(2026,9,8) <= day <= latest:
-                item['opened'] = day.isoformat()
+
+def effective_day(item):
+    # Publication day is an opening day only when the announcement explicitly says so.
+    summary = html.unescape(re.sub('<[^>]*>', ' ', item.findtext('description','')))
+    if not re.search(r'\b(?:from today|starting today|available today|launches today)\b', summary, re.I):
+        return None
+    try:
+        return parsedate_to_datetime(item.findtext('pubDate','')).date().isoformat()
+    except (TypeError, ValueError, OverflowError):
+        return None
 
 BASE = 'https://www.facebook.com/business/news/more-ways-to-grow-your-small-business-with-muse'
 INDIA = 'https://about.fb.com/news/2026/12/muse-is-now-available-in-india-the-worlds-first-personal-ai-agent-built-for-everyone/'
 ISRAEL = 'https://www.israelhayom.com/2026/12/17/meta-launches-its-ai-agent-in-isRAEL-including-on-whatsapp/'
-URLS = {'news':'https://about.fb.com/feed/', 'meta':BASE,
-        'tracker':'https://metaamuse.com/rollout-tracker/', 'guide':'https://getmusehelp.com/muse-not-in-your-country/'}
-NAMES = {'news':'Meta 新闻室','meta':'Meta 地区公告','tracker':'MetaAmuse','guide':'GetMuseHelp'}
-ALTERNATE = 'https://metamuseai.site/muse/availability/'
+URLS = {'news':'https://about.fb.com/feed/', 'meta':BASE}
+NAMES = {'news':'Meta 新闻室','meta':'Meta 地区公告'}
 N = {v[1].casefold():k for k,v in CAT.items()}
 N.update({'us':'US','uk':'GB','uae':'AE','korea':'KR','hong kong':'HK','macau':'MO','macao':'MO',
           'china mainland':'CN','mainland china':'CN','czech republic':'CZ','turkey':'TR','the uk':'GB','the us':'US'})
@@ -69,29 +70,21 @@ def parse(key, raw):
                 except ValueError:
                     place = re.split(r' and (?:connects|helps|brings|offers) ',m[1],flags=re.I)[0]
                     if place.casefold() in N: codes = names([place])
-            results.append({'title':t[:200],'url':url,'codes':sorted(codes),'possible':bool(m or re.search(r'available in|more countries|new markets|more regions|rollout|rolls out|now in\b|expands to|coming to',t,re.I))})
+            results.append({'opened':effective_day(it),'title':t[:200],'url':url,'codes':sorted(codes),'possible':bool(m or re.search(r'available in|more countries|new markets|more regions|rollout|rolls out|now in\b|expands to|coming to',t,re.I))})
         return results
     if key == 'meta':
         body = html.unescape(re.sub('<[^>]*>',' ',raw))
         match = re.search(r'Since launching in the US and Canada, Muse is now also available in ([^.]+)\.', ' '.join(body.split()),re.I)
         if not match: raise ValueError('未找到官方地区段落')
         codes = names(re.split(r', (?:and )?| and ',match[1])) | {'US','CA'}
-    elif key == 'alternate':
-        labels = re.findall(r'<tr><th scope="row">([^<]+)</th><td>[A-Za-z]+ [0-9]+, 20[0-9]{2}', raw)
-        codes = names(part for label in labels for part in label.replace('European Union (27 countries)','EU').split(', '))
-    elif key == 'guide':
-        codes = names(re.findall(r'<p><strong>([^<]+)</strong>\s+—\s+\d+ \w+ 20\d\d',raw))
-    else:
-        obj = json.JSONDecoder().raw_decode(re.split(r'var D\s*=\s*',raw,maxsplit=1)[1])[0]
-        codes = set(obj['live'])
-    if not INITIAL.issubset(codes) or codes-set(CAT): raise ValueError('地区列表不完整或格式改变')
-    if key == 'tracker':
-        return {c:obj['live'][c].get('d') for c in sorted(codes)}
-    return sorted(codes)
+        if not INITIAL.issubset(codes) or codes-set(CAT):
+            raise ValueError('地区列表不完整或格式改变')
+        return sorted(codes)
+    raise ValueError('未知来源')
 
 def fetch(key):
     p = subprocess.run(['/usr/bin/curl','-q','-fsSL','--compressed','--max-time','22','--connect-timeout','8',
-                        '--proto','=https','--max-filesize','4800000',(ALTERNATE if key=="alternate" else URLS[key])],capture_output=True,timeout=27)
+                        '--proto','=https','--max-filesize','4800000',URLS[key]],capture_output=True,timeout=27)
     if p.returncode: raise ValueError('网络请求失败 '+str(p.returncode))
     return parse(key,p.stdout.decode('utf8'))
 
@@ -103,11 +96,14 @@ def change(s,c,level,url,alerts):
     old = s['rows'].get(c,{}).get('level',0)
     if old>=level: return
     s['rows'].setdefault(c,{}).update(level=level,url=url)
-    msg = ('','单一来源，待核实','两份名单均已列入','Meta 已公告')[level]
-    alerts.append((msg+' · '+CAT[c][0],url))
+    alerts.append(('Meta 已公告 · '+CAT[c][0],url))
 def collect(s,results,now):
     alerts=[]
+    s['checks'] = {k:v for k,v in s['checks'].items() if k in URLS}
+    s['events'] = [e for e in s['events'] if not (
+        e['text'].endswith('连续三次检查失败') and e['url'] not in URLS.values())]
     for k,v in results.items():
+        if k not in URLS: continue
         check=s['checks'].setdefault(k,{'url':URLS[k],'name':NAMES[k],'ok':0,'errors':0})
         if isinstance(v,Exception):
             check.update(errors=check['errors']+1,error=str(v)[:90])
@@ -118,20 +114,17 @@ def collect(s,results,now):
             s['news']=v
             for item in v:
                 if item['codes']:
-                    for c in item['codes']: change(s,c,3,item['url'],alerts)
+                    for c in item['codes']:
+                        change(s,c,3,item['url'],alerts)
+                        if item.get('opened'):
+                            s['rows'][c].setdefault('opened',item['opened'])
                 elif item['possible'] and item['url'] not in s['seen']:
                     alerts.append(('需核实公告 · '+item['title'],item['url']))
                 if item['url'] not in s['seen']: s['seen'].append(item['url'])
             s['seen']=s['seen'][-500:]
         if k=='meta':
             for c in v: change(s,c,3,BASE,alerts)
-    for k in ('tracker','guide'):
-        if isinstance(results.get(k),(list,dict)):
-            for c in results[k]:
-                other=results.get('guide' if k=='tracker' else 'tracker')
-                both=isinstance(other,(list,dict)) and c in other
-                change(s,c,2 if both else 1,URLS[k],alerts)
-    attach_dates(s['rows'],results.get('tracker'),now)
+    attach_dates(s['rows'])
     s['at']=now
     s['events']=([dict(at=now,text=t,url=u) for t,u in alerts]+s['events'])[:200]
     return alerts

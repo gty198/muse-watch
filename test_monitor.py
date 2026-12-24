@@ -10,23 +10,28 @@ class TestWatch(unittest.TestCase):
         self.assertEqual(len(self.codes),51)
         self.assertNotIn('CN',self.codes)
         self.assertNotIn('MO',self.codes)
+    def test_cleanup(self):
+        self.s['checks']['obsolete']={'errors':4}
+        self.s['events']=[{'text':'旧来源 连续三次检查失败','url':'https://old.example/'},
+                          {'text':'Meta 已公告 · 印度','url':w.INDIA}]
+        w.collect(self.s,{},1)
+        self.assertEqual(self.s['checks'],{})
+        self.assertEqual([e['url'] for e in self.s['events']],[w.INDIA])
+        self.assertEqual(len(self.s['rows']),51)
     def test_progression(self):
-        results={'tracker':self.codes+['MY'],'guide':self.codes}
+        xml = """<rss><channel><item><title>Muse Is Now Available in Malaysia</title>
+        <link>https://about.fb.com/news/test/</link><description>Available from today</description>
+        <pubDate>Thu, 24 Dec 2026 09:00:00 GMT</pubDate></item></channel></rss>"""
+        results={'news':w.parse('news',xml)}
         self.assertEqual(len(w.collect(self.s,results,1)),1)
-        self.assertEqual(self.s['rows']['MY']['level'],1)
         self.assertFalse(w.collect(self.s,results,2))
-        results['guide']=results['tracker']
-        self.assertEqual(len(w.collect(self.s,results,3)),1)
-        self.assertEqual(self.s['rows']['MY']['level'],2)
-        results['news']=w.parse('news','<rss><channel><item><title>Muse Is Now Available in Malaysia: Test</title><link>https://about.fb.com/example/</link></item></channel></rss>')
-        self.assertEqual(len(w.collect(self.s,results,4)),1)
         self.assertEqual(self.s['rows']['MY']['level'],3)
-        self.assertFalse(w.collect(self.s,results,5))
+        self.assertEqual(self.s['rows']['MY']['opened'],'2026-12-24')
     def test_outage(self):
-        r={'meta':ValueError('offline')}
+        r={'news':ValueError('offline')}
         self.assertEqual([len(w.collect(self.s,r,i)) for i in range(4)],[0,0,1,0])
         self.assertEqual(len(self.s['rows']),51)
-        self.assertRaises(ValueError,w.parse,'guide','<p>unavailable</p>')
+        self.assertRaises(ValueError,w.parse,'unknown','<p>unavailable</p>')
     def test_feature(self):
         for title in ['Muse on AI glasses is now available in Malaysia','New Muse features','Muse Network: Connect Your Muses']:
             news=w.parse('news',f'<rss><channel><item><title>{title}</title><link>https://about.fb.com/test/</link></item></channel></rss>')
@@ -41,9 +46,3 @@ class TestWatch(unittest.TestCase):
         self.assertEqual(rows['TW']['opened'],'2026-12-10')
         self.assertEqual(rows['IN']['opened'],'2026-12-16')
         self.assertEqual(rows['IL']['opened'],'2026-12-17')
-        r={'tracker':{'MY':'2026-12-25','TH':'invalid'},'guide':['MY','TH']}
-        w.collect(self.s,r,1800000000)
-        self.assertEqual(rows['MY']['opened'],'2026-12-25')
-        self.assertNotIn('opened',rows['TH'])
-        w.collect(self.s,{'meta':['MY'],'tracker':ValueError('offline')},1800000001)
-        self.assertEqual(rows['MY']['opened'],'2026-12-25')

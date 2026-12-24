@@ -30,18 +30,8 @@ def build(seed=False):
             except Exception as exc:
                 print('::warning::',k,type(exc).__name__,str(exc)[:100])
                 results[k]=ValueError('来源暂时无法读取')
-    if isinstance(results['guide'], Exception):
-        try:
-            results['guide'] = m.fetch('alternate')
-            m.URLS['guide'] = m.ALTERNATE
-            m.NAMES['guide'] = 'MetaMuseAI · 备用'
-            print('Alternate list:',len(results['guide']))
-        except Exception as exc:
-            print('::warning:: Alternate list unavailable',str(exc)[:100])
     if all(isinstance(v,Exception) for v in results.values()):
         raise RuntimeError('All sources unavailable. Keeping the previous site.')
-    for key,check in state['checks'].items():
-        check.update(name=m.NAMES[key],url=m.URLS[key])
     m.collect(state,results,int(time.time()))
     state.pop('news',None)
     out=Path('_site')
