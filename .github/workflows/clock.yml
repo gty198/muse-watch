@@ -1,0 +1,51 @@
+name: Muse cloud timer
+run-name: "Muse timer · #${{ github.run_number }} · ${{ github.actor }}"
+on:
+  workflow_dispatch:
+permissions: {}
+concurrency:
+  group: muse-cloud-timer
+  cancel-in-progress: false
+jobs:
+  tick:
+    if: github.ref == 'refs/heads/main' && github.repository == 'gty198/muse-watch' && !github.event.repository.private && github.run_attempt == 1
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    environment:
+      name: muse-five-minute
+      deployment: false
+    permissions:
+      actions: write
+    steps:
+      - name: Confirm elapsed time and arm one subsequent timer
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          created=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID" --jq '.created_at')
+          elapsed=$(( $(date -u +%s) - $(date -ud "$created" +%s) ))
+          echo "Elapsed: $elapsed seconds"
+          if [ "$elapsed" -lt 295 ]; then
+            echo "::error::Wait rule missing or too short. Stopping."
+            exit 1
+          fi
+          gh workflow run clock.yml --repo "$GITHUB_REPOSITORY" --ref main
+      - name: Read public snapshot age
+        id: probe
+        shell: python
+        run: |
+          import json, os, time, urllib.request
+          now = int(time.time())
+          try:
+              with urllib.request.urlopen(f"https://gty198.github.io/muse-watch/status.json?t={now}",timeout=15) as r:
+                  age = now - int(json.load(r)["at"])
+          except Exception:
+              age = -1
+          print("Snapshot age in seconds:", age)
+          with open(os.environ['GITHUB_OUTPUT'], 'a') as out:
+              print("refresh=" + str(age < 0 or age >= 240).lower(),file=out)
+      - name: Dispatch the public data refresh
+        if: steps.probe.outputs.refresh == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run pages.yml --repo "$GITHUB_REPOSITORY" --ref main
