@@ -46,3 +46,26 @@ class TestWatch(unittest.TestCase):
         self.assertEqual(rows['TW']['opened'],'2026-12-10')
         self.assertEqual(rows['IN']['opened'],'2026-12-16')
         self.assertEqual(rows['IL']['opened'],'2026-12-17')
+
+    def test_sources_and_tiers(self):
+        refs={'allabout':{'TH':'2026-12-23','MY':'2026-12-22'}, 'metamuse':ValueError('timeout')}
+        w.collect(self.s,refs,1800000000)
+        self.assertEqual(self.s['rows']['MY']['level'],1)
+        refs['metamuse']={'TH':'2026-12-22','MY':'2026-12-22'}
+        alerts=w.collect(self.s,refs,1800000000)
+        self.assertEqual(len(alerts),2)
+        self.assertEqual(self.s['rows']['MY']['level'],2)
+        self.assertEqual(self.s['rows']['MY']['opened'],'2026-12-22')
+        self.assertNotIn('opened',self.s['rows']['TH'])
+        self.assertFalse(w.collect(self.s,refs,1800000000))
+        w.collect(self.s,{'news':[{'codes':['MY'],'url':w.INDIA}]},1800000000)
+        w.collect(self.s,refs,1800000000)
+        self.assertEqual(self.s['rows']['MY']['level'],3)
+
+    def test_reference_tables(self):
+        labels=['European Union']+[w.CAT[c][1] for c in sorted(w.INITIAL-w.EU)]
+        first=''.join(f'<h3>{name} <span class="av-date">since <time datetime="2026-09-08"></time></span></h3>' for name in labels)
+        other='<tr><th scope="row">'+', '.join(labels)+'</th><td>September 8, 2026</td></tr>'
+        for name,raw in [('allabout',first),('metamuse',other)]:
+            self.assertEqual(set(w.parse(name,raw)),w.INITIAL)
+            self.assertRaises(ValueError,w.parse,name,'<html>Not available</html>')

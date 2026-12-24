@@ -13,3 +13,5 @@ GitHub Actions 按五分钟间隔调度，实际运行可能延迟。检查时�
 [台湾旗帜 SVG](https://commons.wikimedia.org/wiki/File:Flag_of_the_Republic_of_China.svg) 取自 Wikimedia Commons，内嵌显示。
 
 开放时间默认按当地开放日从新到旧排列，可切换为从早到晚或按地理区域显示。保留首批 51 个地区历史日期。新地区在有开放依据及有效日期后自动归入对应日期。缺少日期时单列，不使用监控发现时间代替。
+
+[All About Muse](https://allaboutmuse.com/availability/) 与 [MetaMuseAI](https://metamuseai.site/muse/availability/) 分别检查。仅一家收录的新增地区标为待核实，同轮两家均收录标为多方报道，Meta 官方公告优先。既有日期保持不变，第三方对新日期有分歧时等待核实。网络超时会重试一次。
