@@ -4,6 +4,7 @@ on:
   push:
     branches: [main]
   workflow_dispatch:
+  workflow_call:
   schedule:
     - cron: '3,8,13,18,23,28,33,38,43,48,53,58 * * * *'
 concurrency:
@@ -27,11 +28,7 @@ jobs:
       - name: Test and refresh
         run: |
           python3 -m unittest -q
-          if [ "$GITHUB_RUN_NUMBER" = 1 ]; then
-            python3 build.py --seed
-          else
-            python3 build.py
-          fi
+          python3 build.py
       - uses: actions/upload-pages-artifact@v5
         with:
           path: _site

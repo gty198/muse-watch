@@ -1,0 +1,38 @@
+name: Muse freshness check
+run-name: "Muse · scheduled freshness check · #${{ github.run_number }}"
+on:
+  schedule:
+    - cron: '*/15 * * * *'
+permissions:
+  contents: read
+jobs:
+  freshness:
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    outputs:
+      stale: ${{ steps.probe.outputs.stale }}
+    steps:
+      - name: Check the public snapshot
+        id: probe
+        shell: python
+        run: |
+          import json, os, time, urllib.request
+          now = int(time.time())
+          url = f"https://gty198.github.io/muse-watch/status.json?t={now}"
+          try:
+              with urllib.request.urlopen(url, timeout=20) as response:
+                  age = now - int(json.load(response)["at"])
+          except Exception as e:
+              print("Snapshot unavailable:", type(e).__name__)
+              age = -1
+          print("Snapshot age in seconds:", age)
+          with open(os.environ["GITHUB_OUTPUT"], "a") as f:
+              print("stale=" + str(age < 0 or age >= 600).lower(), file=f)
+  refresh:
+    needs: freshness
+    if: needs.freshness.outputs.stale == 'true'
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    uses: ./.github/workflows/pages.yml
