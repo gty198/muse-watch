@@ -39,6 +39,9 @@ select{font:inherit;font-size:13px;color:#1b4677;cursor:pointer;border:1px solid
 .group{font-size:14px;font-variant-numeric:tabular-nums;color:#294664;display:flex;align-items:center;gap:9px;margin-top:18px}
 .group:after{content:"";height:1px;background:#e4eaf1;flex:1}.group small{font-weight:400;font-size:12px}
 #focus .entry em{font-variant-numeric:tabular-nums}.region{min-height:46px}
+.profiles{display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:8px 16px;margin-top:18px;padding-top:16px;border-top:1px solid #dce3eb}
+.profiles a{display:inline-flex;align-items:center;gap:5px;font-size:14px;font-weight:500;min-height:32px}
+.profiles a span{font-size:12px}.profiles i{height:14px;width:1px;background:#c7d2df}
 </style></head>
 <body><template id="taiwan-flag"><svg width="24" height="16" class="twflag" role="img" aria-label="台湾旗帜" viewBox="0 0 120 80" xmlns="http://www.w3.org/2000/svg">
 <path fill="#fe0000" d="M0 0h120v80H0z"/>
@@ -62,7 +65,12 @@ select{font:inherit;font-size:13px;color:#1b4677;cursor:pointer;border:1px solid
 <div class="card"><h2>数据来源</h2><div class="stack" id="sources"></div>
 <div class="links"><a href="https://github.com/gty198/muse-watch/actions" target="_blank" rel="noopener">运行记录 ↗</a><a href="https://x.com/muse" target="_blank" rel="noopener">@Muse  ↗</a><a href="https://muse.ai/" target="_blank" rel="noopener">Muse 官网 ↗</a></div></div>
 </aside></div>
-<footer>GitHub Actions 每 5 分钟计划检查一次，调度和发布可能延迟。仅一家第三方收录时标为待核实，两家均收录时标为多方报道。Meta 公告优先。未见公告的地区仍可能处于灰度测试。实际注册资格和设备支持以 Muse 页面为准。</footer>
+<footer>GitHub Actions 每 5 分钟计划检查一次，调度和发布可能延迟。仅一家第三方收录时标为待核实，两家均收录时标为多方报道。Meta 公告优先。未见公告的地区仍可能处于灰度测试。实际注册资格和设备支持以 Muse 页面为准。
+<div class="profiles">
+<a href="https://x.com/gty198" target="_blank" rel="noopener noreferrer">肝哥的 X<span aria-hidden="true">↗</span></a>
+<i aria-hidden="true"></i>
+<a href="https://github.com/gty198" target="_blank" rel="noopener noreferrer">GitHub 个人主页<span aria-hidden="true">↗</span></a>
+</div></footer>
 </main>
 <script>
 const $=id=>document.getElementById(id), date=t=>new Date(t*1000).toLocaleString('zh-CN',{timeZone:'Asia/Shanghai',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',second:'2-digit',hour12:false})
