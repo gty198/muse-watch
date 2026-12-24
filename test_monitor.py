@@ -69,3 +69,16 @@ class TestWatch(unittest.TestCase):
         for name,raw in [('allabout',first),('metamuse',other)]:
             self.assertEqual(set(w.parse(name,raw)),w.INITIAL)
             self.assertRaises(ValueError,w.parse,name,'<html>Not available</html>')
+
+    def test_announcement_history(self):
+        def item(name, day):
+            return f'<item><title>Muse {name}</title><link>https://about.fb.com/news/{name}/</link><pubDate>{day}</pubDate></item>'
+        old=item('old','Mon, 21 Dec 2026 20:20:58 +0000')
+        new=item('new','Tue, 22 Dec 2026 05:24:00 +0000')
+        raw='<rss><channel>'+old+new+item('undated','')+new+'</channel></rss>'
+        news=w.parse('news',raw)
+        for result in (news, [], ValueError('offline')):
+            w.collect(self.s,{'news':result},1800000000)
+            self.assertEqual([v['title'] for v in self.s['news']],['Muse new','Muse old','Muse undated'])
+        self.assertIsNone(self.s['news'][-1]['published'])
+        self.assertEqual(w.latest_news([], [dict(title='Muse',url='https://example.org/')]),[])

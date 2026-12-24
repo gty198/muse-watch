@@ -16,7 +16,9 @@ def previous():
     doc = json.loads(raw)
     if not m.INITIAL.issubset(doc['rows']) or not set(doc['rows']).issubset(m.CAT):
         raise ValueError('Unexpected snapshot')
-    return {k:doc[k] for k in ('rows','seen','checks','events','at')}
+    state = {k:doc[k] for k in ('rows','seen','checks','events','at')}
+    state['news'] = m.latest_news([],doc.get('news',[]))
+    return state
 
 def build(seed=False):
     state = m.initial() if seed else previous()
@@ -33,7 +35,6 @@ def build(seed=False):
     if all(isinstance(v,Exception) for v in results.values()):
         raise RuntimeError('All sources unavailable. Keeping the previous site.')
     m.collect(state,results,int(time.time()))
-    state.pop('news',None)
     out=Path('_site')
     out.mkdir(exist_ok=True)
     shutil.copyfile('index.html',out/'index.html')

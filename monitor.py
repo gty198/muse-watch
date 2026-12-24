@@ -78,6 +78,25 @@ def parse_reference(key, raw):
         raise ValueError('未获取到完整的已开放地区名单')
     return dates
 
+def published_at(item):
+    try:
+        dt = parsedate_to_datetime(item.findtext('pubDate',''))
+        if dt.tzinfo is None:
+            dt = dt.replace(tzinfo=timezone.utc)
+        return int(dt.timestamp())
+    except (TypeError, ValueError, OverflowError):
+        return None
+
+def latest_news(previous, incoming):
+    unique = {}
+    for item in [*previous,*incoming]:
+        url = item.get('url','')
+        if not url.startswith('https://about.fb.com/') or not item.get('title'):
+            continue
+        if url not in unique or (item.get('published') or 0) >= (unique[url].get('published') or 0):
+            unique[url] = item
+    return sorted(unique.values(),key=lambda item:item.get('published') or 0,reverse=True)[:10]
+
 def parse(key, raw):
     if key in REFERENCES:
         return parse_reference(key, raw)
@@ -96,7 +115,7 @@ def parse(key, raw):
                 except ValueError:
                     place = re.split(r' and (?:connects|helps|brings|offers) ',m[1],flags=re.I)[0]
                     if place.casefold() in N: codes = names([place])
-            results.append({'opened':effective_day(it),'title':t[:200],'url':url,'codes':sorted(codes),'possible':bool(m or re.search(r'available in|more countries|new markets|more regions|rollout|rolls out|now in\b|expands to|coming to',t,re.I))})
+            results.append({'published':published_at(it),'opened':effective_day(it),'title':t[:200],'url':url,'codes':sorted(codes),'possible':bool(m or re.search(r'available in|more countries|new markets|more regions|rollout|rolls out|now in\b|expands to|coming to',t,re.I))})
         return results
     if key == 'meta':
         body = html.unescape(re.sub('<[^>]*>',' ',raw))
@@ -139,7 +158,7 @@ def collect(s,results,now):
             continue
         check.update(ok=now,errors=0,error='',count=len(v))
         if k=='news':
-            s['news']=v
+            s['news']=latest_news(s.get('news',[]),v)
             for item in v:
                 if item['codes']:
                     for c in item['codes']:
