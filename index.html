@@ -33,8 +33,16 @@ footer{padding:18px 2px}.links{justify-content:flex-start;flex-wrap:wrap;margin-
 #notice{padding:12px 16px;color:#8c4b08;margin-top:15px;border-radius:12px;background:#fff2dc}
 @media(max-width:960px){.grid{grid-template-columns:repeat(2,minmax(0,1fr))}.layout{grid-template-columns:minmax(0,1fr) 265px}.banner{gap:23px}.lead{padding-right:23px}.counts{gap:18px}}
 @media(max-width:760px){main{padding:0 14px 24px}.layout{display:flex;flex-direction:column}section,aside{width:100%}.banner{display:block}.lead{border:0;padding:0}.counts{margin-top:18px;gap:16px}.counts b{font-size:24px}.card,.banner{padding:17px}header{height:65px}header small{display:none}.region{padding:9px;font-size:13px}.region i{font-size:10px;flex-shrink:0}.region{gap:5px}input{width:100%}.banner:after{opacity:.45}.counts .muted{font-size:12px}nav{gap:5px}button{padding:5px 9px}}
+.twflag{display:inline-block;vertical-align:middle;flex:none;margin:0;border-radius:2px}.entry .twflag{margin-right:5px;width:21px;height:14px}
 </style></head>
-<body><main>
+<body><template id="taiwan-flag"><svg width="24" height="16" class="twflag" role="img" aria-label="台湾旗帜" viewBox="0 0 120 80" xmlns="http://www.w3.org/2000/svg">
+<path fill="#fe0000" d="M0 0h120v80H0z"/>
+<path fill="#000094" d="M0 0h60v40H0z"/>
+<path d="M30 5l4 15-4 15-4-15zM15 20l15 4 15-4-15-4z" fill="#fff"/>
+<path transform="rotate(30,30,20)" d="M30 5l4 15-4 15-4-15zM15 20l15 4 15-4-15-4z" fill="#fff"/>
+<path transform="rotate(60,30,20)" d="M30 5l4 15-4 15-4-15zM15 20l15 4 15-4-15-4z" fill="#fff"/>
+<circle fill="#fff" stroke="#000094" cx="30" cy="20" r="8"/>
+</svg></template><main>
 <header><div><strong><svg width="32" height="32" viewBox="0 0 32 32" fill="none"><rect width="32" height="32" rx="10" fill="#123653"/><path d="M5 18h5l3-9 5 15 3-10 2 4h4" stroke="#75f3d6" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round"/></svg>Muse Watch</strong><small>Meta Muse · 地区监控</small></div><div id="health">正在连接…</div></header>
 <div class="banner"><div class="lead"><h1>开放地区一览</h1><p class="muted" id="checked">每 5 分钟检查一次</p></div><div class="counts" id="counts"></div></div>
 <div id="notice" hidden></div>
@@ -58,7 +66,12 @@ let data,filter=-1
 function el(parent,tag,txt,css){let e=document.createElement(tag);e.textContent=txt||'';if(css)e.className=css;parent.append(e);return e}
 function link(p,t,url,cls){let a=el(p,url?'a':'div',t,cls);if(url){a.href=url;a.target='_blank';a.rel='noopener noreferrer'}return a}
 function row(k){return data.rows[k]||{level:0}}
-function flag(k){return [...k].map(c=>String.fromCodePoint(c.charCodeAt(0)+127397)).join('')}
+function flag(k){
+ if(k==='TW')return $('taiwan-flag').content.firstElementChild.cloneNode(true)
+ const span=document.createElement('span')
+ span.textContent=[...k].map(c=>String.fromCodePoint(c.charCodeAt(0)+127397)).join('')
+ return span
+}
 function draw(){
  if(!data)return
  const q=$('search').value.trim().toLowerCase(),box=$('regions'),f=$('filters')
@@ -76,7 +89,7 @@ function draw(){
   let grid=el(box,'div','','grid')
   for(let k of matches){
    let r=row(k),name=data.catalog[k][0],a=link(grid,'',r.url,'region '+colors[r.level])
-   a.title=name+' · '+labels[r.level];el(a,'span',flag(k));a.append(name);el(a,'i',q?labels[r.level]:k)
+   a.title=name+' · '+labels[r.level];a.append(flag(k),name);el(a,'i',q?labels[r.level]:k)
   }
  }
 }
@@ -89,7 +102,7 @@ function render(){
  for(let i of [-1,3,2,1]){let cell=el(counts,'div');el(cell,'b',String(Object.values(d.rows).filter(r=>i===-1?r.level>=2:r.level===i).length));el(cell,'div',i===-1?'开放合计':labels[i],'muted')}
  let focus=$('focus');focus.replaceChildren()
  for(let k of ['CN','HK','MO','TW','JP','KR','SG','IN']){
- let r=row(k),a=link(focus,'',r.url,'entry');el(a,'span',flag(k)+'  '+d.catalog[k][0]);el(a,'em',r.level===3?'已开放':labels[r.level],r.level===1?'warn':'').style.color=r.level===0?'#768494':''
+ let r=row(k),a=link(focus,'',r.url,'entry');el(a,'span','').append(flag(k),'  '+d.catalog[k][0]);el(a,'em',r.level===3?'已开放':labels[r.level],r.level===1?'warn':'').style.color=r.level===0?'#768494':''
  }
  let events=$('events');events.replaceChildren()
  for(let v of d.events.slice(0,10)){let a=link(events,'',v.url);el(a,'div',v.text+' ↗');el(a,'small',date(v.at))}

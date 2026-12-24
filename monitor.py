@@ -13,6 +13,7 @@ ISRAEL = 'https://www.israelhayom.com/2026/12/17/meta-launches-its-ai-agent-in-i
 URLS = {'news':'https://about.fb.com/feed/', 'meta':BASE,
         'tracker':'https://metaamuse.com/rollout-tracker/', 'guide':'https://getmusehelp.com/muse-not-in-your-country/'}
 NAMES = {'news':'Meta 新闻室','meta':'Meta 地区公告','tracker':'MetaAmuse','guide':'GetMuseHelp'}
+ALTERNATE = 'https://metamuseai.site/muse/availability/'
 N = {v[1].casefold():k for k,v in CAT.items()}
 N.update({'us':'US','uk':'GB','uae':'AE','korea':'KR','hong kong':'HK','macau':'MO','macao':'MO',
           'china mainland':'CN','mainland china':'CN','czech republic':'CZ','turkey':'TR','the uk':'GB','the us':'US'})
@@ -51,6 +52,9 @@ def parse(key, raw):
         match = re.search(r'Since launching in the US and Canada, Muse is now also available in ([^.]+)\.', ' '.join(body.split()),re.I)
         if not match: raise ValueError('未找到官方地区段落')
         codes = names(re.split(r', (?:and )?| and ',match[1])) | {'US','CA'}
+    elif key == 'alternate':
+        labels = re.findall(r'<tr><th scope="row">([^<]+)</th><td>[A-Za-z]+ [0-9]+, 20[0-9]{2}', raw)
+        codes = names(part for label in labels for part in label.replace('European Union (27 countries)','EU').split(', '))
     elif key == 'guide':
         codes = names(re.findall(r'<p><strong>([^<]+)</strong>\s+—\s+\d+ \w+ 20\d\d',raw))
     else:
@@ -61,7 +65,7 @@ def parse(key, raw):
 
 def fetch(key):
     p = subprocess.run(['/usr/bin/curl','-q','-fsSL','--compressed','--max-time','22','--connect-timeout','8',
-                        '--proto','=https','--max-filesize','4800000',URLS[key]],capture_output=True,timeout=27)
+                        '--proto','=https','--max-filesize','4800000',(ALTERNATE if key=="alternate" else URLS[key])],capture_output=True,timeout=27)
     if p.returncode: raise ValueError('网络请求失败 '+str(p.returncode))
     return parse(key,p.stdout.decode('utf8'))
 
